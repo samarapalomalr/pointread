@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PointRead — ouça e traduza PDFs em inglês passando o mouse</title>
+  <meta name="description" content="Passe o mouse sobre um PDF em inglês para ouvir a pronúncia e ver a tradução. PDF.js + Web Speech API." />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="toolbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">🔊</span>
+      <strong>PointRead</strong>
+    </div>
+
+    <div class="controls">
+      <input id="file-input" type="file" accept="application/pdf,.pdf" hidden />
+      <button id="open-btn" class="primary">📄 Abrir PDF</button>
+      <button id="sample-btn">Exemplo</button>
+      <button id="stop-btn" title="Parar fala (Esc)">⏹ Parar</button>
+
+      <label class="switch" title="Mostrar a tradução em português de tudo que for lido">
+        <input id="translate-toggle" type="checkbox" />
+        <span class="slider" aria-hidden="true"></span>
+        🌐 Traduzir
+      </label>
+
+      <label class="field">
+        Voz
+        <select id="voice-select"><option>Carregando…</option></select>
+      </label>
+      <label class="field">
+        Velocidade
+        <input id="rate" type="range" min="0.5" max="1.5" step="0.05" />
+        <span id="rate-value"></span>
+      </label>
+    </div>
+  </header>
+
+  <p id="status" class="status" role="status">Abra um PDF em inglês para começar.</p>
+
+  <main id="viewer" class="viewer"></main>
+
+  <section id="empty-state" class="empty">
+    <div class="drop">
+      <p class="big">Arraste um PDF aqui</p>
+      <p>ou clique em <b>Abrir PDF</b> / <b>Exemplo</b></p>
+    </div>
+    <ul class="help">
+      <li><b>Parar o mouse</b> sobre uma palavra → ouve a palavra</li>
+      <li><b>Passar o mouse</b> por uma linha, da esquerda para a direita, e parar → ouve o trecho</li>
+      <li><b>Clicar</b> numa palavra → ouve a frase inteira</li>
+      <li>Ligue <b>🌐 Traduzir</b> para ver a tradução em português de tudo que for lido</li>
+      <li><b>Esc</b> para a fala</li>
+    </ul>
+  </section>
+
+  <div id="cursor" class="cursor" hidden aria-hidden="true"><span class="ring"></span></div>
+
+  <aside id="card" class="card" aria-live="polite">
+    <div class="card-head">
+      <span id="card-kind" class="card-kind"></span>
+      <button id="card-translate" class="card-btn" type="button">🌐 Traduzir</button>
+      <button id="card-close" class="card-close" type="button" aria-label="Fechar">×</button>
+    </div>
+    <p id="card-original" class="card-original" lang="en"></p>
+    <p id="card-translation" class="card-translation" lang="pt-BR" hidden></p>
+  </aside>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
