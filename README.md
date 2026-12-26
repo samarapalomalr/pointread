@@ -4,7 +4,7 @@
 
 O PointRead abre qualquer PDF com texto e transforma cada palavra numa área "ouvível": parar o mouse sobre uma palavra, deslizar por uma linha ou clicar numa frase faz o sistema ler o trecho em voz alta, destacando cada palavra no momento em que ela é falada. Com a tradução ligada, o trecho aparece também em português.
 
-Tudo roda **no navegador**, inclusive a voz neural, sem servidor próprio e sem chave de API.
+O PDF é aberto **no navegador** e nunca é enviado. A voz neural é gerada numa função do próprio site, que recebe só o trecho lido, ou inteiramente no navegador, à sua escolha. Sem chave de API.
 
 > 🔗 _link online: https://pointread.vercel.app/
 ---
@@ -21,7 +21,7 @@ Tudo roda **no navegador**, inclusive a voz neural, sem servidor próprio e sem 
 - 🌐 **Tradução para o português**: com o interruptor ligado, tudo que é lido aparece traduzido; desligado, cada leitura mostra um botão para traduzir só aquele trecho.
 - 🎤 **Destaque estilo karaokê**: a palavra que está sendo falada fica realçada.
 - ⏱️ **Anel de progresso** ao lado do mouse mostra quanto falta para a palavra ser lida.
-- 🎙️ **Voz neural natural** ([Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M)) rodando **no próprio navegador**, com 5 vozes em inglês (EUA e Reino Unido), duas qualidades e controle de velocidade. Se ela não carregar, o sistema usa a voz do navegador.
+- 🎙️ **Voz neural natural** ([Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M)) gerada no servidor do site ou **no próprio navegador**, com 5 vozes em inglês (EUA e Reino Unido), três modos de geração e controle de velocidade. Se ela não carregar, o sistema usa a voz do navegador.
 - 📰 **PDFs em duas colunas** (artigos científicos): a coluna da esquerda é lida antes da direita.
 - ✂️ **Hifenização de fim de linha** desfeita na leitura (`exam-` + `ple` → "example").
 
@@ -55,9 +55,20 @@ Uma pequena máquina de estados roda a cada quadro (`requestAnimationFrame`):
 ### 3. Voz neural (`neuralSpeech.js` + `tts.worker.js`)
 As vozes nativas do navegador (principalmente no Linux) soam robóticas. Por isso a voz principal é o **Kokoro-82M**, um modelo de síntese de fala de 82 milhões de parâmetros, executado com **ONNX Runtime + WebAssembly** pela biblioteca [kokoro-js](https://www.npmjs.com/package/kokoro-js):
 
-- O modelo é baixado **uma vez** e fica no cache do navegador; o progresso aparece na barra. A qualidade **Leve** usa o modelo quantizado (q8, 92 MB) e a **Melhor**, o completo (fp32, 326 MB).
+O seletor **Geração** define onde isso acontece:
+
+| Modo | Onde roda | Modelo |
+|---|---|---|
+| **Rápida** (padrão) | Função Python na Vercel (`api/voz.py`) ou no `servidor.py` | completo (fp32) |
+| **Leve** | Navegador, em WebAssembly | quantizado (q8, 92 MB para baixar) |
+| **Melhor** | Navegador, em WebAssembly | completo (fp32, 326 MB para baixar) |
+
+- **Por que um servidor**: no navegador, a geração chegou a 6 s por palavra no Firefox; no código nativo, com um núcleo, a mesma palavra leva cerca de 1 s.
+- **Função na Vercel**: ao acordar, baixa o modelo para `/tmp`. Palavras vão por `GET` e ficam na CDN; trechos vão por `POST`, para o texto do PDF não aparecer em endereços nem no cache. Há limite de tamanho e de pedidos por minuto.
+- **Reserva**: se o servidor falhar, o site passa sozinho para o modo Leve.
+- **Exemplo já gravado**: as palavras e frases do PDF de exemplo, na voz Heart, são arquivos MP3 em `audio/` e tocam na hora.
+- No navegador, o modelo é baixado uma vez e fica no cache; o progresso aparece na barra.
 - Enquanto o modelo carrega, o último trecho pedido espera por ele, em vez de sair na voz robótica do navegador.
-- **Voz local**: aberto pelo `servidor.py` com o `kokoro-onnx` instalado, o site pede o áudio a ele (`localVoice.js`), que usa o processador sem passar pelo WebAssembly. No site publicado, a voz continua no navegador.
 - **Vários núcleos**: o WebAssembly só usa mais de uma thread em páginas isoladas, então o site envia os cabeçalhos `Cross-Origin-Opener-Policy` e `Cross-Origin-Embedder-Policy` (`vercel.json` e `servidor.py`).
 - **Espera menor**: frases longas são divididas em pausas naturais, e o primeiro trecho toca enquanto os outros são gerados. A palavra sob o mouse começa a ser gerada antes de o anel completar.
 - O silêncio das pontas do áudio é cortado, e citações como `[12]` não são lidas.
@@ -88,12 +99,16 @@ pointread/
 │   ├── reader.js       # máquina de estados (parada, varredura, clique)
 │   ├── neuralSpeech.js # voz neural: fila, cache, reprodução e destaque karaokê
 │   ├── tts.worker.js   # Web Worker que roda o Kokoro-82M
-│   ├── localVoice.js   # voz gerada pelo servidor.py, com a mesma interface do worker
+│   ├── serverVoice.js  # voz gerada no servidor, com a mesma interface do worker
+│   ├── recorded.js     # áudios já gravados do PDF de exemplo
 │   ├── ttsText.js      # divisão em trechos, limpeza do texto e corte de silêncio
 │   ├── speech.js       # voz do navegador (reserva) + montagem do texto
 │   └── translator.js   # tradução en → pt (Chrome nativo ou MyMemory)
+├── api/voz.py          # função da Vercel que gera a voz
+├── audio/              # áudios gravados do exemplo
+├── requirements.txt    # dependências da função
 ├── samples/sample.pdf  # PDF de exemplo
-├── servidor.py         # servidor local: site + voz neural rápida
+├── servidor.py         # servidor local: site + a mesma api/voz.py
 └── vercel.json         # os mesmos cabeçalhos em produção
 ```
 
@@ -108,7 +123,7 @@ python3 servidor.py 8080
 **Voz mais rápida (opcional).** Sem isto, a voz roda no navegador, e em alguns computadores cada palavra leva segundos:
 
 ```bash
-python3 -m venv .venv && .venv/bin/python -m pip install "kokoro-onnx>=0.7,<0.8"
+python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt
 mkdir -p voz && cd voz
 curl -LO https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx
 curl -LO https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin
@@ -120,7 +135,7 @@ Abra **http://localhost:8080** e clique em **Exemplo**.
 **Requisitos:** Chrome ou Edge recentes e internet (as bibliotecas vêm de CDN; na primeira vez a voz neural, 92 ou 326 MB, é baixada e depois fica no cache).
 
 ### Publicar na Vercel
-É um site estático: `vercel deploy` na pasta, ou importe o repositório no painel da Vercel sem configuração de build.
+Importe o repositório no painel da Vercel, sem configuração de build: o `vercel.json` e a pasta `api/` bastam. No plano gratuito, a geração usa a cota mensal de processamento da conta; se ela acabar, a Vercel pausa o projeto até o mês seguinte.
 
 ## ⚙️ Calibração
 
@@ -133,7 +148,7 @@ Tudo fica em [`js/config.js`](js/config.js):
 | `minSweepWords` | Mínimo de palavras para ler como trecho |
 | `speechRate` | Velocidade inicial da fala |
 | `voices` | Lista de vozes do Kokoro exibidas no seletor |
-| `tts.qualities` / `tts.device` | Qualidades do seletor (a primeira é a padrão) e backend do modelo |
+| `tts.qualities` / `tts.device` | Modelos que rodam no navegador e o backend deles |
 | `tts.prefetchAt` | Fração do `dwellMs` em que a palavra começa a ser gerada |
 | `targetLang` | Idioma da tradução (`pt` por padrão) |
 | `cardMs` / `cardMsWithTranslation` | Quanto tempo o cartão de leitura fica visível |

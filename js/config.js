@@ -21,7 +21,7 @@ export const CONFIG = {
   // O modelo é baixado uma vez e guardado no cache do navegador.
   tts: {
     modelId: 'onnx-community/Kokoro-82M-v1.0-ONNX',
-    // Qualidades do seletor; a primeira é a padrão.
+    // Modelos que rodam no navegador; o primeiro é usado se o servidor de voz não responder.
     qualities: [
       { dtype: 'q8', label: 'Leve (92 MB)' },
       { dtype: 'fp32', label: 'Melhor (326 MB)' },

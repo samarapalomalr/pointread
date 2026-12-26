@@ -5,6 +5,7 @@ import { renderPdf } from './pdfView.js';
 import { Speech } from './speech.js';
 import { Reader } from './reader.js';
 import { NeuralSpeech } from './neuralSpeech.js';
+import { SERVER } from './serverVoice.js';
 import { translate, warmUp } from './translator.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -38,9 +39,11 @@ const ui = {
 const SYSTEM = 'system';
 const { qualities } = CONFIG.tts;
 const system = new Speech({ rate: CONFIG.speechRate });
+const LIGHT = qualities[0].dtype;
+ui.quality.add(new Option('Rápida (servidor)', SERVER));
 for (const q of qualities) ui.quality.add(new Option(q.label, q.dtype));
-ui.quality.value = readSetting('pointread.quality') ?? qualities[0].dtype;
-if (!ui.quality.value) ui.quality.value = qualities[0].dtype;
+ui.quality.value = readSetting('pointread.engine') ?? SERVER;
+if (!ui.quality.value) ui.quality.value = SERVER;
 
 const neural = new NeuralSpeech({ rate: CONFIG.speechRate, dtype: ui.quality.value, onStatus: showVoiceStatus });
 let engine = neural;
@@ -86,7 +89,7 @@ ui.voice.addEventListener('change', () => {
 });
 
 ui.quality.addEventListener('change', () => {
-  saveSetting('pointread.quality', ui.quality.value);
+  saveSetting('pointread.engine', ui.quality.value);
   speech.stop();
   neural.load(ui.quality.value);
   listNeuralVoices();
@@ -107,25 +110,32 @@ function saveSetting(key, value) {
   }
 }
 
-function showVoiceStatus({ state, progress, message, local }) {
+function showVoiceStatus({ state, progress, message, where }) {
   const el = ui.voiceStatus;
   el.className = `voice-status ${state}`;
   if (state === 'loading') {
     el.textContent = progress ? `🎙️ Baixando voz ${Math.round(progress)}%` : '🎙️ Carregando voz…';
     el.title =
-      'Na primeira vez a voz neural é baixada; depois fica no cache do navegador. ' +
+      (ui.quality.value === SERVER ? 'O servidor de voz está acordando. ' : 'Na primeira vez a voz neural é baixada; depois fica no cache do navegador. ') +
       'O último trecho pedido é lido assim que ela ficar pronta.';
   } else if (state === 'ready') {
     el.textContent = '🎙️ Voz neural pronta';
-    el.title = local ? 'Kokoro-82M gerado neste computador pelo servidor.py' : 'Kokoro-82M rodando no seu navegador';
-    ui.quality.closest('label').hidden = !!local; // a voz local usa sempre o modelo completo
+    el.title = {
+      nuvem: 'Kokoro-82M no servidor do site: o trecho lido é enviado para gerar a voz',
+      local: 'Kokoro-82M gerado neste computador pelo servidor.py',
+    }[where] ?? 'Kokoro-82M rodando no seu navegador';
   } else if (state === 'blocked' || state === 'playError') {
     setStatus(`🔇 ${message}`);
-  } else if (state === 'error' && neural.dtype !== qualities[0].dtype) {
+  } else if (state === 'error' && neural.dtype === SERVER) {
+    // sem servidor de voz (ou fora do ar): gera no navegador, só nesta visita
+    console.warn('[PointRead] Servidor de voz indisponível:', message);
+    ui.quality.value = LIGHT;
+    neural.load(LIGHT);
+  } else if (state === 'error' && neural.dtype !== LIGHT) {
     // o modelo maior pode não caber na memória: volta para o leve
     console.warn('[PointRead] Qualidade melhor indisponível:', message);
-    ui.quality.value = qualities[0].dtype;
-    saveSetting('pointread.quality', ui.quality.value);
+    ui.quality.value = LIGHT;
+    saveSetting('pointread.engine', LIGHT);
     setStatus('⚠️ A voz de melhor qualidade não carregou neste computador. Voltando para a leve.');
     neural.load(ui.quality.value);
   } else if (state === 'error') {

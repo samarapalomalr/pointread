@@ -1,4 +1,12 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "functions": {
+    "api/voz.py": {
+      "maxDuration": 60,
+      "excludeFiles": "{audio,samples,css,js,docs,voz}/**"
+    }
+  },
   "headers": [
     {
       "source": "/(.*)",
