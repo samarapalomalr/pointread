@@ -6,9 +6,7 @@ O PointRead abre qualquer PDF com texto e transforma cada palavra numa área "ou
 
 Tudo roda **no navegador**, inclusive a voz neural, sem servidor próprio e sem chave de API.
 
-> 🎥 _Coloque aqui um GIF da demonstração (ex.: `docs/demo.gif`)._
-> 🔗 _Demo online: `https://seu-projeto.vercel.app`_
-
+> 🔗 _link online: https://pointread.vercel.app/
 ---
 
 ## ✨ Funcionalidades
