@@ -48,7 +48,7 @@ let engine = neural;
 // o leitor fala por esta "fachada", que encaminha para o motor ativo
 const speech = {
   speak: (words, opts) => engine.speak(words, opts),
-  prefetch: (words) => engine === neural && neural.prefetch(words),
+  prefetch: (word, sentence) => engine !== neural || neural.prefetch(word, sentence),
   stop: () => {
     neural.stop();
     system.stop();
@@ -107,7 +107,7 @@ function saveSetting(key, value) {
   }
 }
 
-function showVoiceStatus({ state, progress, message }) {
+function showVoiceStatus({ state, progress, message, local }) {
   const el = ui.voiceStatus;
   el.className = `voice-status ${state}`;
   if (state === 'loading') {
@@ -117,7 +117,8 @@ function showVoiceStatus({ state, progress, message }) {
       'O último trecho pedido é lido assim que ela ficar pronta.';
   } else if (state === 'ready') {
     el.textContent = '🎙️ Voz neural pronta';
-    el.title = 'Kokoro-82M rodando no seu navegador';
+    el.title = local ? 'Kokoro-82M gerado neste computador pelo servidor.py' : 'Kokoro-82M rodando no seu navegador';
+    ui.quality.closest('label').hidden = !!local; // a voz local usa sempre o modelo completo
   } else if (state === 'blocked' || state === 'playError') {
     setStatus(`🔇 ${message}`);
   } else if (state === 'error' && neural.dtype !== qualities[0].dtype) {

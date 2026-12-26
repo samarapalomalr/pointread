@@ -86,19 +86,27 @@ export class Reader {
     if (this.hover && this.hover !== this.lock && sweepIsSingle) {
       this.dwellProgress = Math.min(1, (now - this.hoverSince) / CONFIG.dwellMs);
       // já vai gerando o áudio enquanto o anel completa
-      if (this.dwellProgress >= CONFIG.tts.prefetchAt && this.prefetched !== this.hover) {
-        this.prefetched = this.hover;
-        this.speech.prefetch?.([this.hover]);
-      }
+      if (this.dwellProgress >= CONFIG.tts.prefetchAt) this.#prefetch();
       if (this.dwellProgress >= 1) {
         this.#clearSweep();
         this.lock = this.hover;
         this.dwellProgress = 0;
         this.#speak([this.hover], 'palavra', true);
+        this.prefetched = null; // ler a palavra cancelou o adiantamento da frase: refaz
       }
+    } else if (this.hover && this.lock === this.hover) {
+      this.dwellProgress = 0;
+      this.#prefetch();
     } else {
       this.dwellProgress = 0;
     }
+  }
+
+  // tenta a cada quadro até o modelo ficar livre
+  #prefetch() {
+    if (this.prefetched === this.hover) return;
+    const [a, b] = sentenceBounds(this.words, this.hover.idx);
+    if (this.speech.prefetch?.(this.hover, this.words.slice(a, b + 1))) this.prefetched = this.hover;
   }
 
   /** Lê a frase que contém a palavra sob (x, y). */

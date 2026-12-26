@@ -4,6 +4,7 @@
 // O destaque karaokê é estimado pela posição do áudio (proporcional ao texto).
 
 import { CONFIG } from './config.js';
+import { hasLocalVoice, LocalVoice } from './localVoice.js';
 import { buildText } from './speech.js';
 import { cleanForVoice, splitForVoice, trimSilence } from './ttsText.js';
 
@@ -40,7 +41,7 @@ export class NeuralSpeech {
   }
 
   /** Carrega o modelo na qualidade pedida, no lugar do atual. */
-  load(dtype) {
+  async load(dtype) {
     if (this.worker) {
       this.stop();
       this.worker.terminate();
@@ -50,13 +51,19 @@ export class NeuralSpeech {
     }
     this.dtype = dtype;
     this.state = 'loading';
-    const worker = new Worker(new URL('./tts.worker.js', import.meta.url), { type: 'module' });
+    this.worker = null;
+    this.onStatus?.({ state: 'loading', progress: 0 });
+    // pelo servidor.py, a voz é gerada no computador; no site publicado, num Web Worker
+    this.local = await hasLocalVoice();
+    if (this.dtype !== dtype || this.worker) return; // outra carga começou enquanto isso
+    const worker = this.local ? new LocalVoice() : new Worker(new URL('./tts.worker.js', import.meta.url), { type: 'module' });
     this.worker = worker;
     worker.onmessage = (e) => worker === this.worker && this.#onMessage(e.data);
     worker.onerror = (e) => worker === this.worker && this.#fail(e.message || 'não foi possível iniciar o worker');
     const { modelId, device } = CONFIG.tts;
     worker.postMessage({ type: 'load', modelId, device, dtype });
-    this.onStatus?.({ state: 'loading', progress: 0 });
+    // pedidos feitos antes de o worker existir
+    for (const [id, p] of this.pending) worker.postMessage({ type: 'generate', id, text: p.text, voice: p.voice });
     this.#armWatchdog();
   }
 
@@ -100,16 +107,25 @@ export class NeuralSpeech {
     return buildText(words).text;
   }
 
-  /** Adianta a geração de um texto curto, se o modelo estiver livre. */
-  prefetch(words) {
-    if (this.state !== 'ready' || this.pending.size) return;
-    const spoken = cleanForVoice(buildText(words).text);
-    if (spoken) this.#synthesize(spoken, true).catch(() => {});
+  /**
+   * Adianta a palavra sob o mouse, se o modelo estiver livre. Com a voz local, que é
+   * rápida, adianta também a frase, para o clique tocar na hora.
+   * @returns {boolean} false se ainda não deu para adiantar
+   */
+  prefetch(word, sentence) {
+    if (this.state !== 'ready' || this.pending.size) return false;
+    const groups = this.local ? [[word], ...splitForVoice(sentence)] : [[word]];
+    for (const g of groups) {
+      const spoken = cleanForVoice(buildText(g).text);
+      if (spoken) this.#synthesize(spoken, true).catch(() => {});
+    }
+    return true;
   }
 
   stop() {
     this.epoch++;
-    if (this.state !== 'error') this.worker.postMessage({ type: 'cancel' });
+    if (this.worker && this.state !== 'error') this.worker.postMessage({ type: 'cancel' });
+    if (!this.worker) this.pending.clear();
     // o que ainda estava na fila foi cancelado: um novo pedido igual precisa gerar de novo
     for (const [id, p] of this.pending) if (id !== this.activeId) this.inflight.delete(p.key);
     for (const job of this.queue) this.#clear(job);
@@ -135,7 +151,7 @@ export class NeuralSpeech {
         clearTimeout(this.watchdog);
         console.info('[PointRead/voz] modelo pronto');
         this.state = 'ready';
-        this.onStatus?.({ state: 'ready' });
+        this.onStatus?.({ state: 'ready', local: this.local });
         break;
       case 'started':
         this.activeId = msg.id;
@@ -171,7 +187,7 @@ export class NeuralSpeech {
     clearTimeout(this.watchdog);
     console.error('[PointRead/voz] falha:', message);
     this.state = 'error';
-    this.worker.terminate();
+    this.worker?.terminate();
     for (const p of this.pending.values()) p.reject(new Error(message));
     this.pending.clear();
     this.inflight.clear();
@@ -185,12 +201,12 @@ export class NeuralSpeech {
     if (this.inflight.has(key)) return this.inflight.get(key);
 
     const id = this.nextId++;
-    const entry = { key };
+    const entry = { key, text, voice: this.voice };
     const promise = new Promise((resolve, reject) => Object.assign(entry, { resolve, reject }));
     entry.promise = promise;
     this.pending.set(id, entry);
     this.inflight.set(key, promise);
-    this.worker.postMessage({ type: 'generate', id, text, voice: this.voice, prefetch });
+    this.worker?.postMessage({ type: 'generate', id, text, voice: this.voice, prefetch });
     return promise;
   }
 

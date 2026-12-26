@@ -59,6 +59,7 @@ As vozes nativas do navegador (principalmente no Linux) soam robóticas. Por iss
 
 - O modelo é baixado **uma vez** e fica no cache do navegador; o progresso aparece na barra. A qualidade **Leve** usa o modelo quantizado (q8, 92 MB) e a **Melhor**, o completo (fp32, 326 MB).
 - Enquanto o modelo carrega, o último trecho pedido espera por ele, em vez de sair na voz robótica do navegador.
+- **Voz local**: aberto pelo `servidor.py` com o `kokoro-onnx` instalado, o site pede o áudio a ele (`localVoice.js`), que usa o processador sem passar pelo WebAssembly. No site publicado, a voz continua no navegador.
 - **Vários núcleos**: o WebAssembly só usa mais de uma thread em páginas isoladas, então o site envia os cabeçalhos `Cross-Origin-Opener-Policy` e `Cross-Origin-Embedder-Policy` (`vercel.json` e `servidor.py`).
 - **Espera menor**: frases longas são divididas em pausas naturais, e o primeiro trecho toca enquanto os outros são gerados. A palavra sob o mouse começa a ser gerada antes de o anel completar.
 - O silêncio das pontas do áudio é cortado, e citações como `[12]` não são lidas.
@@ -89,11 +90,12 @@ pointread/
 │   ├── reader.js       # máquina de estados (parada, varredura, clique)
 │   ├── neuralSpeech.js # voz neural: fila, cache, reprodução e destaque karaokê
 │   ├── tts.worker.js   # Web Worker que roda o Kokoro-82M
+│   ├── localVoice.js   # voz gerada pelo servidor.py, com a mesma interface do worker
 │   ├── ttsText.js      # divisão em trechos, limpeza do texto e corte de silêncio
 │   ├── speech.js       # voz do navegador (reserva) + montagem do texto
 │   └── translator.js   # tradução en → pt (Chrome nativo ou MyMemory)
 ├── samples/sample.pdf  # PDF de exemplo
-├── servidor.py         # servidor local com os cabeçalhos para vários núcleos
+├── servidor.py         # servidor local: site + voz neural rápida
 └── vercel.json         # os mesmos cabeçalhos em produção
 ```
 
@@ -103,6 +105,16 @@ Módulos ES exigem um servidor HTTP (não funciona abrindo o arquivo com duplo c
 
 ```bash
 python3 servidor.py 8080
+```
+
+**Voz mais rápida (opcional).** Sem isto, a voz roda no navegador, e em alguns computadores cada palavra leva segundos:
+
+```bash
+python3 -m venv .venv && .venv/bin/python -m pip install "kokoro-onnx>=0.7,<0.8"
+mkdir -p voz && cd voz
+curl -LO https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx
+curl -LO https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin
+cd .. && .venv/bin/python servidor.py 8080
 ```
 
 Abra **http://localhost:8080** e clique em **Exemplo**.
