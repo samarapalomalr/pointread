@@ -15,7 +15,32 @@ export const CONFIG = {
   stillPx: 2,
 
   // Velocidade padrão da fala.
-  speechRate: 0.95,
+  speechRate: 1.0,
+
+  // Voz neural Kokoro-82M, rodando no navegador (ONNX + WebAssembly).
+  // O modelo é baixado uma vez e guardado no cache do navegador.
+  tts: {
+    modelId: 'onnx-community/Kokoro-82M-v1.0-ONNX',
+    // Qualidades do seletor; a primeira é a padrão.
+    qualities: [
+      { dtype: 'q8', label: 'Leve (92 MB)' },
+      { dtype: 'fp32', label: 'Melhor (326 MB)' },
+    ],
+    device: 'wasm', // "wasm" | "webgpu"
+    // desiste da voz neural se o carregamento ficar parado por este tempo (ms)
+    stallTimeoutMs: 45000,
+    // fração do tempo de parada (dwellMs) em que a palavra já começa a ser gerada
+    prefetchAt: 0.3,
+  },
+
+  // Só as vozes em inglês mais bem avaliadas pelo próprio Kokoro.
+  voices: [
+    { id: 'af_heart', label: 'Heart · feminina · EUA' },
+    { id: 'af_bella', label: 'Bella · feminina · EUA' },
+    { id: 'am_michael', label: 'Michael · masculino · EUA' },
+    { id: 'bf_emma', label: 'Emma · feminina · Reino Unido' },
+    { id: 'bm_george', label: 'George · masculino · Reino Unido' },
+  ],
 
   // Tradução: idioma de destino e por quanto tempo o cartão fica visível (ms).
   targetLang: 'pt',

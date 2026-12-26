@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>PointRead — ouça e traduza PDFs em inglês passando o mouse</title>
   <meta name="description" content="Passe o mouse sobre um PDF em inglês para ouvir a pronúncia e ver a tradução. PDF.js + Web Speech API." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔊</text></svg>" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
@@ -28,8 +29,13 @@
 
       <label class="field">
         Voz
-        <select id="voice-select"><option>Carregando…</option></select>
+        <select id="voice-select"></select>
       </label>
+      <label class="field" title="A melhor soa mais limpa, mas o primeiro download é maior">
+        Qualidade
+        <select id="quality-select"></select>
+      </label>
+      <span id="voice-status" class="voice-status loading">🎙️ Carregando voz…</span>
       <label class="field">
         Velocidade
         <input id="rate" type="range" min="0.5" max="1.5" step="0.05" />

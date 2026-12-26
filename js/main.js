@@ -4,6 +4,7 @@ import { CONFIG } from './config.js';
 import { renderPdf } from './pdfView.js';
 import { Speech } from './speech.js';
 import { Reader } from './reader.js';
+import { NeuralSpeech } from './neuralSpeech.js';
 import { translate, warmUp } from './translator.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -15,6 +16,8 @@ const ui = {
   stopBtn: $('#stop-btn'),
   translateToggle: $('#translate-toggle'),
   voice: $('#voice-select'),
+  quality: $('#quality-select'),
+  voiceStatus: $('#voice-status'),
   rate: $('#rate'),
   rateValue: $('#rate-value'),
   viewer: $('#viewer'),
@@ -30,30 +33,117 @@ const ui = {
 };
 
 // --- voz + leitor -------------------------------------------------------------
-const speech = new Speech({ rate: CONFIG.speechRate });
+// Voz principal: neural (Kokoro). Enquanto ela carrega, o último pedido espera.
+// A voz do navegador só é usada se a pessoa escolher ou se a neural falhar.
+const SYSTEM = 'system';
+const { qualities } = CONFIG.tts;
+const system = new Speech({ rate: CONFIG.speechRate });
+for (const q of qualities) ui.quality.add(new Option(q.label, q.dtype));
+ui.quality.value = readSetting('pointread.quality') ?? qualities[0].dtype;
+if (!ui.quality.value) ui.quality.value = qualities[0].dtype;
+
+const neural = new NeuralSpeech({ rate: CONFIG.speechRate, dtype: ui.quality.value, onStatus: showVoiceStatus });
+let engine = neural;
+
+// o leitor fala por esta "fachada", que encaminha para o motor ativo
+const speech = {
+  speak: (words, opts) => engine.speak(words, opts),
+  prefetch: (words) => engine === neural && neural.prefetch(words),
+  stop: () => {
+    neural.stop();
+    system.stop();
+  },
+};
 const reader = new Reader({ speech, onRead: showCard });
 
-if (!speech.supported) {
-  setStatus('Este navegador não tem síntese de voz. Use Chrome ou Edge.');
+function listNeuralVoices() {
+  ui.voice.innerHTML = '';
+  for (const v of neural.voices) ui.voice.add(new Option(v.label, v.id));
+  if (system.supported) ui.voice.add(new Option('Voz do navegador', SYSTEM));
+  ui.voice.value = neural.voice;
+  engine = neural;
 }
+listNeuralVoices();
 
-speech.ready.then((voices) => {
+async function listSystemVoices() {
+  engine = system;
+  const voices = await system.ready;
+  if (engine !== system) return; // a voz neural voltou enquanto esperava
   ui.voice.innerHTML = '';
   for (const v of voices) {
     const opt = new Option(`${v.name} (${v.lang})`, v.name);
-    if (v === speech.voice) opt.selected = true;
+    if (v === system.voice) opt.selected = true;
     ui.voice.add(opt);
   }
-  if (!voices.length) ui.voice.add(new Option('Nenhuma voz em inglês encontrada', ''));
+  if (!voices.length) setStatus('⚠️ Nenhuma voz disponível. Veja o console (F12) e o README.');
+}
+
+ui.voice.addEventListener('change', () => {
+  speech.stop();
+  if (neural.state === 'error') return system.setVoice(ui.voice.value);
+  engine = ui.voice.value === SYSTEM ? system : neural;
+  neural.setVoice(ui.voice.value);
 });
-ui.voice.addEventListener('change', () => speech.setVoice(ui.voice.value));
+
+ui.quality.addEventListener('change', () => {
+  saveSetting('pointread.quality', ui.quality.value);
+  speech.stop();
+  neural.load(ui.quality.value);
+  listNeuralVoices();
+});
+
+function readSetting(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null; // storage indisponível
+  }
+}
+function saveSetting(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* storage indisponível: vale só para esta visita */
+  }
+}
+
+function showVoiceStatus({ state, progress, message }) {
+  const el = ui.voiceStatus;
+  el.className = `voice-status ${state}`;
+  if (state === 'loading') {
+    el.textContent = progress ? `🎙️ Baixando voz ${Math.round(progress)}%` : '🎙️ Carregando voz…';
+    el.title =
+      'Na primeira vez a voz neural é baixada; depois fica no cache do navegador. ' +
+      'O último trecho pedido é lido assim que ela ficar pronta.';
+  } else if (state === 'ready') {
+    el.textContent = '🎙️ Voz neural pronta';
+    el.title = 'Kokoro-82M rodando no seu navegador';
+  } else if (state === 'blocked' || state === 'playError') {
+    setStatus(`🔇 ${message}`);
+  } else if (state === 'error' && neural.dtype !== qualities[0].dtype) {
+    // o modelo maior pode não caber na memória: volta para o leve
+    console.warn('[PointRead] Qualidade melhor indisponível:', message);
+    ui.quality.value = qualities[0].dtype;
+    saveSetting('pointread.quality', ui.quality.value);
+    setStatus('⚠️ A voz de melhor qualidade não carregou neste computador. Voltando para a leve.');
+    neural.load(ui.quality.value);
+  } else if (state === 'error') {
+    listSystemVoices();
+    el.textContent = '🎙️ Voz do sistema';
+    el.title = `Voz neural indisponível: ${message}`;
+    setStatus(`⚠️ Voz neural indisponível (${message}). Usando a voz do navegador.`);
+  }
+}
 
 ui.rate.value = String(CONFIG.speechRate);
 ui.rateValue.textContent = `${CONFIG.speechRate.toFixed(2)}×`;
 ui.rate.addEventListener('input', () => {
-  speech.rate = Number(ui.rate.value);
-  ui.rateValue.textContent = `${speech.rate.toFixed(2)}×`;
+  neural.rate = system.rate = Number(ui.rate.value);
+  ui.rateValue.textContent = `${neural.rate.toFixed(2)}×`;
 });
+
+// o navegador só libera áudio depois de um clique ou tecla na página
+window.addEventListener('pointerdown', () => neural.unlock(), { once: true, capture: true });
 
 ui.stopBtn.addEventListener('click', () => speech.stop());
 window.addEventListener('keydown', (e) => {

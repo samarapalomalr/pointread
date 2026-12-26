@@ -16,6 +16,7 @@ const TERMINATOR = /[.!?]["'”’)\]]*$/;
  * @property {number} idx   posição global na ordem de leitura
  * @property {number} line  id global da linha
  * @property {number} page  número da página (1..n)
+ * @property {number} size  altura da fonte (px)
  */
 
 /**
@@ -83,7 +84,7 @@ export async function renderPdf(data, container, { maxPageWidth, onProgress }) {
         el.style.fontSize = `${w.fontH}px`;
         el.dataset.idx = String(words.length);
         layer.appendChild(el);
-        words.push({ text: w.text, el, idx: words.length, line: lineId, page: n });
+        words.push({ text: w.text, el, idx: words.length, line: lineId, page: n, size: w.fontH });
       }
       lineId++;
     }
@@ -187,12 +188,17 @@ function groupIntoLines(raw, pageWidth) {
 /** Encontra os limites da frase que contém a palavra `idx`. */
 export function sentenceBounds(words, idx, maxWords = 80) {
   let start = idx;
-  while (start > 0 && idx - start < maxWords && !TERMINATOR.test(words[start - 1].text)) {
+  while (start > 0 && idx - start < maxWords && !TERMINATOR.test(words[start - 1].text) && !newBlock(words[start - 1], words[start])) {
     start--;
   }
   let end = idx;
-  while (end < words.length - 1 && end - idx < maxWords && !TERMINATOR.test(words[end].text)) {
+  while (end < words.length - 1 && end - idx < maxWords && !TERMINATOR.test(words[end].text) && !newBlock(words[end], words[end + 1])) {
     end++;
   }
   return [start, end];
+}
+
+/** Título, subtítulo e texto têm tamanhos diferentes: não são a mesma frase. */
+function newBlock(a, b) {
+  return a.line !== b.line && Math.abs(a.size - b.size) > 0.12 * Math.max(a.size, b.size);
 }

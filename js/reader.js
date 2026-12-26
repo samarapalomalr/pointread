@@ -24,6 +24,7 @@ export class Reader {
     this.lastMoveTime = 0;
     this.lastPos = null;
     this.lock = null; // palavra já lida; só relê depois que o mouse sair dela
+    this.prefetched = null; // última palavra adiantada
     this.sweep = null; // { line, start, end, lastTouch }
     this.dwellProgress = 0;
   }
@@ -84,6 +85,11 @@ export class Reader {
     const sweepIsSingle = !this.sweep || this.sweep.start === this.sweep.end;
     if (this.hover && this.hover !== this.lock && sweepIsSingle) {
       this.dwellProgress = Math.min(1, (now - this.hoverSince) / CONFIG.dwellMs);
+      // já vai gerando o áudio enquanto o anel completa
+      if (this.dwellProgress >= CONFIG.tts.prefetchAt && this.prefetched !== this.hover) {
+        this.prefetched = this.hover;
+        this.speech.prefetch?.([this.hover]);
+      }
       if (this.dwellProgress >= 1) {
         this.#clearSweep();
         this.lock = this.hover;

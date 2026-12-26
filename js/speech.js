@@ -101,7 +101,7 @@ export class Speech {
  * Junta as palavras num texto e guarda onde cada uma começa.
  * Também desfaz hifenização de fim de linha ("exam-" + "ple" → "example").
  */
-function buildText(words) {
+export function buildText(words) {
   let text = '';
   const offsets = [];
   for (let i = 0; i < words.length; i++) {
