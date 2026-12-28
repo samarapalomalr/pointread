@@ -27,9 +27,40 @@ BASE = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-file
 ARQUIVOS = {"kokoro-v1.0.onnx": 325532387, "voices-v1.0.bin": 28214398}
 # O modelo é o mesmo da Sabatina: se ela estiver na pasta ao lado, não precisa baixar de novo.
 PASTAS = [RAIZ / "voz", RAIZ.parent / "sabatina" / "backend" / "voz"]
-VOZES = {"af_heart", "af_bella", "am_michael", "bf_emma", "bm_george"}
-MAX_TEXTO = 600
+VOZES = {"af_heart", "af_bella", "am_michael", "bf_emma", "bm_george",
+         # português e espanhol: usadas pela Plateia, que pede a voz a esta função
+         "pf_dora", "pm_alex", "pm_santa", "ef_dora", "em_alex", "em_santa"}
+LINGUA = {"p": "pt-br", "e": "es", "a": "en-us", "b": "en-gb"}
+MAX_TEXTO = 700
 POR_MINUTO = 60  # gerações por pessoa, em cada instância
+
+# Lidos com fonemas do inglês. Sem isto, a voz diria "pipelíni".
+INGLES = """self-attention attention overfitting underfitting random forest gradient boosting boosting bagging fine-tuning
+prompt injection prompts prompt pipelines pipeline deadlock data warehouse data lake data skew data drift drift warehouse docker
+kubernetes embeddings embedding chunking chunks chunk reranking tokens token transformers transformer machine learning deep learning
+learning rate backpropagation dropout batch normalization batch size batch streaming dashboards dashboard notebooks notebook
+canary shadow blue-green deploy deployment cache rollback feature store features feature backend back-end frontend front-end full stack
+framework frameworks threads thread baseline baselines benchmark benchmarks bootstrap spark airflow kafka python pytorch tensorflow
+recall score f1-score clustering cluster window function where having put patch post merge commit pull request code review
+broadcast shuffle checkpoint checkpointing few-shot zero-shot guardrails guardrail tool calling function calling groupby join joins
+github shap lakehouse websocket webhook webhooks endpoint endpoints rest softmax query queries key value encoder decoder
+hash job jobs data science data augmentation augmentation transfer learning reinforcement learning rag""".split()
+_FRASES = """self-attention|random forest|gradient boosting|prompt injection|data warehouse|data lake|data skew|data drift|machine learning
+|deep learning|learning rate|batch normalization|batch size|feature store|full stack|window function|pull request|code review
+|tool calling|function calling|data science|data augmentation|transfer learning|reinforcement learning""".replace("\n", "").split("|")
+# Palavras que também existem em português ficam de fora quando soltas.
+_TERMOS = sorted((set(INGLES) | set(_FRASES)) - {"data", "rate", "size", "store", "full", "code", "tool", "function", "forest", "normalization"},
+                 key=len, reverse=True)
+_RE_INGLES = re.compile(r"(?<![\w-])(" + "|".join(map(re.escape, _TERMOS)) + r")(?![\w-])", re.I)
+SOLETRAR = {"API": "á pê í", "APIs": "á pê ís", "LoRA": "lóra", "A/B": "á bê", "LLMs": "éle éle emes", "GPU": "gê pê u", "GPUs": "gê pê us"}
+_RE_SOLETRAR = re.compile(r"(?<!\w)(" + "|".join(map(re.escape, sorted(SOLETRAR, key=len, reverse=True))) + r")(?!\w)")
+
+
+def separar_idiomas(texto: str) -> list[tuple[str, str]]:
+    texto = _RE_SOLETRAR.sub(lambda m: SOLETRAR[m[0]], texto)
+    partes = _RE_INGLES.split(texto)
+    return [("en-us" if i % 2 else "pt-br", p) for i, p in enumerate(partes) if p.strip()]
+
 
 _carga, _uso = threading.Lock(), threading.Lock()
 _modelo, _erro = None, ""
@@ -89,7 +120,13 @@ def erro() -> str:
 
 
 def gerar(texto: str, voz: str) -> bytes:
-    amostras, taxa = carregar().create(texto, voice=voz, lang="en-gb" if voz[0] == "b" else "en-us")
+    modelo, lingua = carregar(), LINGUA[voz[0]]
+    if voz[0] == "p":  # termos em inglês no meio do português mantêm a pronúncia inglesa
+        fonemas = " ".join(modelo.tokenizer.phonemize(p, l).strip() for l, p in separar_idiomas(texto))
+        fonemas = re.sub(r"\s+([.,;:!?])", r"\1", fonemas)
+        amostras, taxa = modelo.create(fonemas, voice=voz, lang=lingua, is_phonemes=True)
+    else:
+        amostras, taxa = modelo.create(texto, voice=voz, lang=lingua)
     saida = io.BytesIO()
     with wave.open(saida, "wb") as w:
         w.setnchannels(1)
