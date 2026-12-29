@@ -4,6 +4,7 @@ import { CONFIG } from './config.js';
 import { renderPdf } from './pdfView.js';
 import { Speech } from './speech.js';
 import { Reader } from './reader.js';
+import { Practice } from './practice.js';
 import { NeuralSpeech } from './neuralSpeech.js';
 import { SERVER } from './serverVoice.js';
 import { translate, warmUp } from './translator.js';
@@ -16,6 +17,7 @@ const ui = {
   sampleBtn: $('#sample-btn'),
   stopBtn: $('#stop-btn'),
   translateToggle: $('#translate-toggle'),
+  practiceToggle: $('#practice-toggle'),
   voice: $('#voice-select'),
   quality: $('#quality-select'),
   voiceStatus: $('#voice-status'),
@@ -58,6 +60,14 @@ const speech = {
   },
 };
 const reader = new Reader({ speech, onRead: showCard });
+
+// --- ler em voz alta e ser avaliado ---------------------------------------------
+const practice = new Practice({ root: $('#practice'), speech });
+ui.practiceToggle.checked = false; // o Firefox guarda a posição ao recarregar
+ui.practiceToggle.addEventListener('change', () => {
+  hideCard();
+  practice.toggle(ui.practiceToggle.checked);
+});
 
 function listNeuralVoices() {
   ui.voice.innerHTML = '';
@@ -160,6 +170,7 @@ ui.stopBtn.addEventListener('click', () => speech.stop());
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     speech.stop();
+    practice.escape();
     hideCard();
   }
 });
@@ -275,6 +286,8 @@ async function loadFile(file) {
 async function loadPdf(buffer, name) {
   speech.stop();
   hideCard();
+  reader.setWords([]);
+  practice.setWords([]);
   ui.empty.hidden = true;
   setStatus(`Abrindo ${name}…`);
   try {
@@ -283,6 +296,7 @@ async function loadPdf(buffer, name) {
       onProgress: (n, total) => setStatus(`Renderizando página ${n}/${total}…`),
     });
     reader.setWords(words);
+    practice.setWords(words);
     if (!words.length) {
       setStatus(`${name}: nenhum texto encontrado. O PDF pode ser escaneado (imagem) — veja o README sobre OCR.`);
     } else {
@@ -304,12 +318,17 @@ window.addEventListener('mousemove', (e) => {
   mouse.active = !!e.target.closest?.('#viewer');
 });
 document.addEventListener('mouseleave', () => (mouse.active = false));
-ui.viewer.addEventListener('click', (e) => reader.readSentenceAt(e.clientX, e.clientY));
+ui.viewer.addEventListener('click', (e) => {
+  if (!practice.on) return reader.readSentenceAt(e.clientX, e.clientY);
+  const word = e.target.closest('.word');
+  if (word) practice.pick(Number(word.dataset.idx));
+});
 
 // --- laço principal -------------------------------------------------------------
 function loop(now) {
   drawCursor();
-  reader.update(mouse, now);
+  // no modo de leitura, passar o mouse não fala: atrapalharia a gravação
+  reader.update(practice.on ? { ...mouse, active: false } : mouse, now);
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);

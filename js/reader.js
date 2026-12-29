@@ -4,7 +4,7 @@
 //   • Clicar                         → lê a frase inteira
 
 import { CONFIG } from './config.js';
-import { sentenceBounds } from './pdfView.js';
+import { sentenceBounds } from './sentences.js';
 
 export class Reader {
   /**

@@ -5,6 +5,10 @@
     "api/voz.py": {
       "maxDuration": 60,
       "excludeFiles": "{audio,samples,css,js,docs,voz}/**"
+    },
+    "api/leitura.py": {
+      "maxDuration": 60,
+      "excludeFiles": "{audio,samples,css,js,docs,voz}/**"
     }
   },
   "headers": [

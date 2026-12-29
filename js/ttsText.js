@@ -1,5 +1,7 @@
 // Prepara o texto e o áudio para a voz neural soar melhor e começar antes.
 
+import { endsSentence } from './sentences.js';
+
 /** Texto que a voz recebe: sem citações numéricas, ligaduras ou pontuação solta. */
 export function cleanForVoice(text) {
   const t = text
@@ -25,7 +27,7 @@ export function splitForVoice(words, { min = 5, max = 16 } = {}) {
     part.push(w);
     const left = words.length - i - 1;
     const t = w.text;
-    const end = /[.!?]["'”’)\]]*$/.test(t) && !/^(?:[A-Z]|e\.g|i\.e|et al|al|Fig|Figs|Eq|Eqs|Dr|Mr|Mrs|Prof|vs|cf|No)\.$/.test(t);
+    const end = endsSentence(words, i);
     const pause = /[,;:]["'”’)\]]*$/.test(t) || /^[—–]$/.test(t);
     // sem pontuação: corta antes de uma oração nova ou, se ficou longo, de uma preposição
     const next = words[i + 1]?.text ?? '';

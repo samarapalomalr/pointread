@@ -1,3 +1,4 @@
+.env
 .venv/
 voz/
 __pycache__/

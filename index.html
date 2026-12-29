@@ -27,6 +27,11 @@
         🌐 Traduzir
       </label>
 
+      <label class="switch" title="Escolha uma frase, leia em voz alta e receba uma nota">
+        <input id="practice-toggle" type="checkbox" />
+        <span class="slider" aria-hidden="true"></span>
+        🎙️ Ler e ser avaliado
+      </label>
       <label class="field">
         Voz
         <select id="voice-select"></select>
@@ -58,6 +63,7 @@
       <li><b>Passar o mouse</b> por uma linha, da esquerda para a direita, e parar → ouve o trecho</li>
       <li><b>Clicar</b> numa palavra → ouve a frase inteira</li>
       <li>Ligue <b>🌐 Traduzir</b> para ver a tradução em português de tudo que for lido</li>
+      <li>Ligue <b>🎙️ Ler e ser avaliado</b> para ler uma frase em voz alta e receber uma nota</li>
       <li><b>Esc</b> para a fala</li>
     </ul>
   </section>
@@ -73,6 +79,29 @@
     <p id="card-original" class="card-original" lang="en"></p>
     <p id="card-translation" class="card-translation" lang="pt-BR" hidden></p>
   </aside>
+
+  <section id="practice" class="practice" aria-label="Ler em voz alta e ser avaliado" hidden>
+    <div id="pr-result" class="pr-result" hidden>
+      <p class="pr-score"><strong id="pr-score"></strong><span>de 100</span></p>
+      <ul id="pr-facts" class="pr-facts"></ul>
+    </div>
+    <p id="pr-text" class="pr-text" lang="en" hidden></p>
+    <p id="pr-legend" class="pr-legend" hidden>
+      <span class="ok">certa</span> <span class="almost">quase</span> <span class="wrong">diferente</span> <span class="missed">pulada</span>
+    </p>
+    <ul id="pr-review" class="pr-review" hidden></ul>
+    <p id="pr-hint" class="pr-hint" role="status"></p>
+    <div class="pr-actions">
+      <button id="pr-record" class="primary" type="button">🎙️ Ler em voz alta</button>
+      <button id="pr-retry" type="button">Avaliar de novo</button>
+      <span id="pr-level" class="pr-level" hidden><i></i><span id="pr-time">0:00</span></span>
+      <button id="pr-model" type="button">🔊 Ouvir o modelo</button>
+      <button id="pr-mine" type="button">▶ Ouvir a minha leitura</button>
+      <button id="pr-whole" type="button">Parágrafo inteiro</button>
+      <button id="pr-more" type="button">+ frase seguinte</button>
+      <button id="pr-next" type="button">Próxima frase</button>
+    </div>
+  </section>
 
   <script type="module" src="js/main.js"></script>
 </body>
