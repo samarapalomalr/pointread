@@ -78,7 +78,7 @@
       <li><b>Passar o mouse</b> por uma linha, da esquerda para a direita, e parar → ouve o trecho</li>
       <li><b>Clicar</b> numa palavra → ouve a frase inteira</li>
       <li>Ligue <b>🌐 Traduzir</b> para ver a tradução em português de tudo que for lido</li>
-      <li>Ligue <b>🎙️ Ler e ser avaliado</b> para ler uma frase em voz alta e receber uma nota</li>
+      <li>Ligue <b>🎙️ Ler e ser avaliado</b> para ler uma frase, um parágrafo ou o texto todo, com ou sem câmera, e receber uma nota</li>
       <li><b>Esc</b> para a fala</li>
     </ul>
   </section>
@@ -96,11 +96,26 @@
   </aside>
 
   <section id="practice" class="practice" aria-label="Ler em voz alta e ser avaliado" hidden>
+    <div id="pr-share-box" class="pr-verdict" hidden>
+      <video id="pr-take" controls playsinline hidden></video>
+      <div>
+        <h2 id="pr-verdict"></h2>
+        <p id="pr-tip"></p>
+        <ul id="pr-checks"></ul>
+        <button id="pr-hard" type="button" hidden>Treinar a frase mais difícil</button>
+      </div>
+    </div>
     <div id="pr-result" class="pr-result" hidden>
       <p class="pr-score"><strong id="pr-score"></strong><span>de 100</span></p>
       <ul id="pr-facts" class="pr-facts"></ul>
     </div>
-    <p id="pr-text" class="pr-text" lang="en" hidden></p>
+    <div class="pr-stage">
+      <div id="pr-camera" class="pr-camera" hidden>
+        <video id="pr-preview" autoplay muted playsinline></video>
+        <strong id="pr-count" hidden></strong>
+      </div>
+      <p id="pr-text" class="pr-text" lang="en" hidden></p>
+    </div>
     <p id="pr-legend" class="pr-legend" hidden>
       <span class="ok">certa</span> <span class="almost">quase</span> <span class="wrong">diferente</span> <span class="missed">pulada</span>
     </p>
@@ -113,8 +128,12 @@
       <button id="pr-model" type="button">🔊 Ouvir o modelo</button>
       <button id="pr-mine" type="button">▶ Ouvir a minha leitura</button>
       <button id="pr-whole" type="button">Parágrafo inteiro</button>
+      <button id="pr-all" type="button">Texto todo</button>
       <button id="pr-more" type="button">+ frase seguinte</button>
       <button id="pr-next" type="button">Próxima frase</button>
+      <button id="pr-save" type="button">💾 Salvar</button>
+      <button id="pr-share" type="button">Compartilhar</button>
+      <label id="pr-camera-switch" class="switch"><input id="pr-camera-on" type="checkbox" /><span class="slider" aria-hidden="true"></span>📷 Gravar com câmera</label>
     </div>
   </section>
 

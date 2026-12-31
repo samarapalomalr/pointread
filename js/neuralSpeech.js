@@ -9,6 +9,8 @@ import { SERVER, ServerVoice } from './serverVoice.js';
 import { buildText } from './speech.js';
 import { cleanForVoice, splitForVoice, trimSilence } from './ttsText.js';
 
+const AHEAD = 3; // trechos gerados com antecedência
+
 export class NeuralSpeech {
   /** @param {{rate?: number, onStatus?: (s: {state: string, progress?: number, message?: string}) => void}} opts */
   constructor({ rate = 1, dtype = CONFIG.tts.qualities[0].dtype, onStatus } = {}) {
@@ -95,11 +97,11 @@ export class NeuralSpeech {
       const { text, offsets } = buildText(part);
       const spoken = cleanForVoice(text);
       if (!spoken) continue;
-      const job = { words: part, text, offsets, epoch: this.epoch, url: this.#synthesize(spoken) };
-      job.url.catch(() => {});
+      const job = { words: part, text, offsets, epoch: this.epoch, spoken, url: null };
       part.forEach((w) => w.el.classList.add('pending'));
       this.queue.push(job);
     }
+    this.#ahead();
     this.#play();
     return buildText(words).text;
   }
@@ -210,10 +212,21 @@ export class NeuralSpeech {
     return promise;
   }
 
+  /** Pede o áudio só dos próximos trechos da fila. */
+  #ahead() {
+    for (const job of this.queue.slice(0, AHEAD)) {
+      if (job.url) continue;
+      job.url = this.#synthesize(job.spoken);
+      job.url.catch(() => {});
+    }
+  }
+
   async #play() {
     if (this.current || !this.queue.length) return;
+    this.#ahead();
     const job = this.queue.shift();
     this.current = job;
+    this.#ahead();
 
     let url;
     try {
@@ -241,6 +254,7 @@ export class NeuralSpeech {
     try {
       await this.audio.play();
     } catch (err) {
+      if (job.epoch !== this.epoch) return; // parou de propósito antes de o som começar
       console.warn('[PointRead/voz] play() recusado:', err);
       this.onStatus?.({ state: 'blocked', message: 'O navegador bloqueou o som: clique uma vez na página e tente de novo.' });
       this.#next();

@@ -286,3 +286,35 @@ body.practicing .viewer { padding-bottom: 60vh; }
   .pr-result { gap: 12px; }
   .pr-text { font-size: 16px; }
 }
+
+/* texto maior enquanto lê, câmera ao lado e resultado da gravação */
+.practice[data-state="counting"], .practice[data-state="recording"] { width: min(1080px, calc(100vw - 24px)); max-height: 88vh; }
+.practice[data-state="counting"] .pr-text, .practice[data-state="recording"] .pr-text { max-height: 62vh; font-size: 20px; }
+.practice[data-state="done"] { max-height: 76vh; }
+.pr-stage { display: flex; gap: 18px; align-items: flex-start; }
+.pr-stage .pr-text { flex: 1; min-width: 0; }
+.pr-break { display: block; height: 0.6em; }
+.pr-camera { position: relative; flex: 0 0 300px; }
+.pr-camera video { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; background: #000; transform: scaleX(-1); }
+.pr-camera strong { position: absolute; inset: 0; display: grid; place-items: center; font-size: 84px; color: #fff; text-shadow: 0 2px 16px #000; }
+.practice[data-state="recording"] .pr-camera::after { content: ""; position: absolute; top: 10px; right: 10px; width: 12px; height: 12px; border-radius: 50%; background: #ff4d4d; }
+
+.pr-verdict { --tone: var(--accent); display: flex; gap: 18px; align-items: flex-start; margin-bottom: 14px; padding: 14px 16px; border-left: 5px solid var(--tone); border-radius: 8px; background: rgba(255, 255, 255, 0.04); }
+.pr-verdict[data-level="ready"] { --tone: var(--ok); }
+.pr-verdict[data-level="retry"] { --tone: #ff6b6b; }
+.pr-verdict[data-level="short"] { --tone: var(--accent-2); }
+.pr-verdict > div { flex: 1; min-width: 0; }
+.pr-verdict video { flex: 0 0 340px; width: 340px; aspect-ratio: 16 / 9; border-radius: 8px; background: #000; }
+.pr-verdict h2 { margin: 0 0 4px; font-size: 21px; color: var(--tone); }
+.pr-verdict p { margin: 0 0 10px; }
+.pr-verdict ul { display: flex; flex-wrap: wrap; gap: 5px 18px; margin: 0; padding: 0; list-style: none; font-size: 14px; }
+.pr-verdict li::before { content: "✓ "; color: var(--ok); }
+.pr-verdict li.g1::before { content: "! "; color: var(--accent); font-weight: 700; }
+.pr-verdict li.g2::before { content: "✕ "; color: #ff6b6b; font-weight: 700; }
+.pr-verdict small { display: block; color: var(--muted); font-size: 13px; }
+.pr-verdict button { margin-top: 12px; }
+@media (max-width: 720px) {
+  .pr-stage, .pr-verdict { flex-direction: column; }
+  .pr-camera { flex: none; width: 180px; }
+  .pr-verdict video { flex: none; width: 100%; }
+}

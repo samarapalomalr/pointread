@@ -42,8 +42,9 @@ export const CONFIG = {
     { id: 'bm_george', label: 'George · masculino · Reino Unido' },
   ],
 
-  // Leitura em voz alta: tamanho máximo do trecho e duração máxima da gravação.
-  practice: { maxWords: 150, maxSeconds: 120 },
+  // Leitura em voz alta: tamanho máximo do parágrafo e do texto todo, em palavras,
+  // e duração máxima da gravação, em segundos (cresce com o tamanho do trecho).
+  practice: { maxWords: 150, maxTextWords: 1200, minSeconds: 120, maxSeconds: 600 },
 
   // Tradução: idioma de destino e por quanto tempo o cartão fica visível (ms).
   targetLang: 'pt',

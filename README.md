@@ -18,7 +18,8 @@ O PDF é aberto **no navegador** e nunca é enviado. A voz neural é gerada numa
 | **Clicar** numa palavra | Lê a frase inteira que a contém |
 | **Esc** | Para a fala ou cancela a gravação |
 
-- 🎙️ **Ler e ser avaliado**: escolha uma frase ou o parágrafo inteiro, leia em voz alta e veja a nota, as palavras certas, quase certas, diferentes e puladas, e o ritmo. Dá para ouvir o modelo, a própria gravação e cada palavra a rever.
+- 🎙️ **Ler e ser avaliado**: escolha uma frase, o parágrafo ou o texto todo, leia em voz alta e veja a nota, as palavras certas, quase certas, diferentes e puladas, e o ritmo. Dá para ouvir o modelo, a própria gravação e cada palavra a rever.
+- 🎬 **Gravar com câmera**: leia com o texto na tela, reveja o vídeo e salve se quiser. O site diz se a gravação está **pronta para compartilhar** e o que melhorar.
 - 🌐 **Tradução para o português**: com o interruptor ligado, tudo que é lido aparece traduzido; desligado, cada leitura mostra um botão para traduzir só aquele trecho.
 - 🎤 **Destaque estilo karaokê**: a palavra que está sendo falada fica realçada.
 - ⏱️ **Anel de progresso** ao lado do mouse mostra quanto falta para a palavra ser lida.
@@ -100,7 +101,25 @@ As traduções ficam em cache, e uma tradução que chega atrasada é descartada
 
 Números, fórmulas e citações ficam fora da nota, porque há mais de um jeito certo de lê-los. Sem a chave do Gemini, o modo usa o ditado do navegador (Chrome e Edge).
 
-**Privacidade:** a gravação passa pela função do site e vai ao Google para ser transcrita. O PointRead não guarda o áudio nem a nota.
+Textos longos funcionam do mesmo jeito: até 1.200 palavras e 10 minutos por gravação, e a voz do modelo é gerada poucos trechos à frente.
+
+### 6. Pronta para compartilhar? (`share.js`)
+A resposta também sai de medidas, sem pedir opinião à IA:
+
+| O que é medido | Bom | Atrapalha |
+|---|---|---|
+| Palavras certas | 90% ou mais | menos de 80% |
+| Ritmo | 100 a 175 palavras por minuto | menos de 80 ou mais de 200 |
+| Pausas acima de 1,5 s | até 1 a cada 40 palavras | mais que o dobro disso |
+| Repetições e hesitações | até 3% das palavras | mais de 8% |
+| Som | volume bom, sem estourar nem barulho de fundo | baixo demais, estourado ou com muito barulho |
+| Imagem (com câmera) | bem iluminada | quase preta |
+
+Tudo bom dá **Pronta para compartilhar**; um detalhe dá **Quase pronta**; um item que atrapalha dá **Vale gravar de novo**, sempre com uma sugestão. Os limites foram escolhidos por mim, não vêm de um estudo. Expressão, sotaque e olhar para a câmera não são avaliados.
+
+O vídeo sai em MP4 onde o navegador grava nesse formato e em WebM nos outros (`webm.js` escreve a duração, que os navegadores deixam de fora).
+
+**Privacidade:** para transcrever, só o áudio passa pela função do site e vai ao Google. O vídeo nunca sai do navegador, a não ser que você salve ou compartilhe. O PointRead não guarda áudio, vídeo nem nota.
 
 ## 🗂️ Estrutura
 
@@ -121,6 +140,8 @@ pointread/
 │   ├── practice.js     # modo de leitura em voz alta: trecho, gravação e resultado
 │   ├── recorder.js     # microfone, volume, pausas e ditado de reserva
 │   ├── sentences.js    # limites de frase e de parágrafo
+│   ├── share.js        # diz se a gravação está pronta para compartilhar
+│   ├── webm.js         # escreve a duração no vídeo
 │   ├── score.js        # alinhamento com o texto e nota
 │   ├── speech.js       # voz do navegador (reserva) + montagem do texto
 │   └── translator.js   # tradução en → pt (Chrome nativo ou MyMemory)

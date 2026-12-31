@@ -37,7 +37,7 @@ export function sentenceBounds(words, idx, maxWords = 80) {
 }
 
 /** Há uma quebra de parágrafo entre a palavra `i` e a seguinte? */
-function endsParagraph(words, i) {
+export function endsParagraph(words, i) {
   const a = words[i];
   const b = words[i + 1];
   if (!b) return true;
@@ -71,4 +71,16 @@ export function paragraphBounds(words, [a, b], maxWords = 150) {
     end = e;
   }
   return [start, end];
+}
+
+/** O texto inteiro; se for longo demais, a partir do trecho escolhido, até a última frase que couber. */
+export function textBounds(words, [a, b], maxWords) {
+  if (words.length <= maxWords) return [0, words.length - 1];
+  let end = b;
+  while (end < words.length - 1) {
+    const e = sentenceBounds(words, end + 1)[1];
+    if (e - a + 1 > maxWords) break;
+    end = e;
+  }
+  return [a, end];
 }

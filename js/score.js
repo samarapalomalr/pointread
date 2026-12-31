@@ -58,6 +58,9 @@ export function heardTokens(text) {
     .filter((t) => t.norm && !FILLERS.has(t.norm));
 }
 
+/** Quantas hesitações ("um", "uh") há na fala. */
+export const countFillers = (text) => pieces(text).filter((p) => FILLERS.has(normalize(p))).length;
+
 export function similarity(a, b) {
   if (a === b) return 1;
   let row = Array.from({ length: b.length + 1 }, (_, j) => j);
@@ -71,60 +74,86 @@ export function similarity(a, b) {
   return 1 - row[b.length] / Math.max(a.length, b.length);
 }
 
+const STATUS = ['free', 'missed', 'ok', 'almost', 'wrong', 'extra'];
+const [FREE, MISSED, OK, ALMOST_, WRONG, EXTRA] = STATUS.keys();
+
+/** Para cada posição, as palavras seguintes juntas: joins[i][k] = k palavras a partir de i. */
+const joins = (list, stop) =>
+  list.map((_, i) => {
+    const out = ['', list[i].norm];
+    for (let k = 2; k <= MAX_JOIN && i + k <= list.length; k++) {
+      if (stop && (list[i].free || list[i + k - 1].free)) break;
+      out[k] = out[k - 1] + list[i + k - 1].norm;
+    }
+    return out;
+  });
+
 /** Alinhamento de menor custo entre o texto e o que foi ouvido. */
 export function align(ref, heard) {
   const n = ref.length;
   const m = heard.length;
-  const cost = Array.from({ length: n + 1 }, () => new Float64Array(m + 1).fill(Infinity));
-  const from = Array.from({ length: n + 1 }, () => new Array(m + 1));
-  cost[0][0] = 0;
-  const go = (i, j, di, dj, c, status) => {
-    const total = cost[i][j] + c;
-    if (total < cost[i + di][j + dj] - 1e-9) {
-      cost[i + di][j + dj] = total;
-      from[i + di][j + dj] = { di, dj, status };
+  const W = m + 1;
+  const cost = new Float64Array((n + 1) * W).fill(Infinity);
+  const from = new Uint16Array((n + 1) * W); // di, dj e situação em um número só
+  cost[0] = 0;
+  const go = (at, di, dj, c, status) => {
+    const to = at + di * W + dj;
+    if (c < cost[to] - 1e-9) {
+      cost[to] = c;
+      from[to] = di * 256 + dj * 16 + status;
     }
   };
-  const join = (list, a, k) => list.slice(a, a + k).map((t) => t.norm).join('');
+  const refJoin = joins(ref, true);
+  const heardJoin = joins(heard, false);
+  const known = new Map(); // a mesma dupla de palavras aparece muitas vezes em textos longos
+  const alike = (a, b) => {
+    if (a === b) return 1;
+    const key = `${a} ${b}`;
+    let s = known.get(key);
+    if (s === undefined) known.set(key, (s = similarity(a, b)));
+    return s;
+  };
 
   for (let i = 0; i <= n; i++) {
     for (let j = 0; j <= m; j++) {
+      const at = i * W + j;
+      const c = cost[at];
       const r = ref[i];
       const h = heard[j];
       if (r?.free) {
-        for (let k = 0; k <= 8 && j + k <= m; k++) go(i, j, 1, k, 0.05 + 0.25 * k, 'free');
+        for (let k = 0; k <= 8 && j + k <= m; k++) go(at, 1, k, c + 0.05 + 0.25 * k, FREE);
       } else if (r) {
-        go(i, j, 1, 0, 1, 'missed');
+        go(at, 1, 0, c + 1, MISSED);
         if (h) {
-          const s = similarity(r.norm, h.norm);
-          go(i, j, 1, 1, s === 1 ? 0 : 1.3 - 0.5 * s, s === 1 ? 'ok' : s >= ALMOST ? 'almost' : 'wrong');
-          for (let k = 2; k <= MAX_JOIN && j + k <= m; k++) if (join(heard, j, k) === r.norm) go(i, j, 1, k, 0.01, 'ok');
-          for (let k = 2; k <= MAX_JOIN && i + k <= n; k++) {
-            if (!ref.slice(i, i + k).some((t) => t.free) && join(ref, i, k) === h.norm) go(i, j, k, 1, 0.01, 'ok');
-          }
+          const s = alike(r.norm, h.norm);
+          go(at, 1, 1, c + (s === 1 ? 0 : 1.3 - 0.5 * s), s === 1 ? OK : s >= ALMOST ? ALMOST_ : WRONG);
+          for (let k = 2; k < heardJoin[j].length; k++) if (heardJoin[j][k] === r.norm) go(at, 1, k, c + 0.01, OK);
+          for (let k = 2; k < refJoin[i].length; k++) if (refJoin[i][k] === h.norm) go(at, k, 1, c + 0.01, OK);
         }
       }
-      if (h) go(i, j, 0, 1, 0.9, 'extra');
+      if (h) go(at, 0, 1, c + 0.9, EXTRA);
     }
   }
 
   const result = ref.map(() => null);
   const extras = [];
   for (let i = n, j = m; i || j; ) {
-    const { di, dj, status } = from[i][j];
+    const step = from[i * W + j];
+    const di = step >> 8;
+    const dj = (step >> 4) & 15;
     i -= di;
     j -= dj;
     const said = heard.slice(j, j + dj).map((t) => t.text).join(' ');
     if (!di) extras.unshift(said);
-    for (let k = 0; k < di; k++) result[i + k] = { status, heard: said };
+    for (let k = 0; k < di; k++) result[i + k] = { status: STATUS[step & 15], heard: said };
   }
   return { result, extras };
 }
 
-/** 100 entre 90 e 180 palavras por minuto; cada pausa longa tira pontos. */
-export function rhythm(wpm, pauses) {
+/** 100 entre 90 e 180 palavras por minuto; pausas longas tiram pontos, na proporção do tamanho do texto. */
+export function rhythm(wpm, pauses, words = 60) {
   const pace = wpm < 90 ? (wpm / 90) * 100 : wpm > 180 ? Math.max(40, 100 - (wpm - 180) * 0.6) : 100;
-  return Math.max(0, pace - 8 * pauses);
+  return Math.max(0, pace - 8 * pauses * Math.min(1, 60 / words));
 }
 
 /**
@@ -142,7 +171,7 @@ export function evaluate(words, { text, seconds, pauses }) {
   const accuracy = total ? (count.ok + 0.5 * count.almost) / (total + 0.5 * extras.length) : 0;
   // trecho curto demais não dá para medir ritmo
   const wpm = total >= 8 && seconds >= 2 ? Math.round((heard.length / seconds) * 60) : null;
-  const pace = wpm === null ? null : Math.round(rhythm(wpm, pauses));
+  const pace = wpm === null ? null : Math.round(rhythm(wpm, pauses, total));
   // o ritmo pesa 15% e só vale na proporção do que foi lido certo
   const score = Math.round(100 * accuracy * (pace === null ? 1 : 0.85 + 0.0015 * pace));
 
@@ -150,5 +179,5 @@ export function evaluate(words, { text, seconds, pauses }) {
   const rank = ['free', 'ok', 'almost', 'wrong', 'missed'];
   const byWord = words.map(() => 'free');
   for (const t of tokens) for (const w of t.words) if (rank.indexOf(t.status) > rank.indexOf(byWord[w])) byWord[w] = t.status;
-  return { score, accuracy, wpm, pace, pauses, count, total, tokens, extras, byWord, heard: heard.length };
+  return { score, accuracy, wpm, pace, pauses, count, total, tokens, extras, byWord, heard: heard.length, fillers: countFillers(text) };
 }

@@ -7,7 +7,7 @@
       "excludeFiles": "{audio,samples,css,js,docs,voz}/**"
     },
     "api/leitura.py": {
-      "maxDuration": 60,
+      "maxDuration": 120,
       "excludeFiles": "{audio,samples,css,js,docs,voz}/**"
     }
   },
